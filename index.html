@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sound System Gaming — Reggae, Dub & Gaming</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js CDN for synthesized reggae/dub audio player -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & Syne -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Syne', 'sans-serif'],
+                    },
+                    colors: {
+                        ssg: {
+                            green: '#16a34a',
+                            gold: '#facc15',
+                            red: '#dc2626',
+                            dark: '#090a08',
+                            card: '#111410',
+                            border: '#1f261e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Deep dark studio / sound system atmosphere */
+        body {
+            background-color: #090a08;
+            background-image:
+                radial-gradient(circle at 12% 18%, rgba(22, 163, 74, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 88% 22%, rgba(220, 38, 38, 0.11) 0%, transparent 42%),
+                radial-gradient(circle at 50% 82%, rgba(250, 204, 21, 0.08) 0%, transparent 45%);
+            background-attachment: fixed;
+            color: #f3f4f6;
+        }
+
+        /* Subtle grid overlay */
+        .bg-grid-pattern {
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 42px 42px;
+        }
+
+        /* Reggae tri-color text gradient */
+        .rasta-gradient-text {
+            background: linear-gradient(90deg, #16a34a 0%, #facc15 50%, #dc2626 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Top reggae accent bar */
+        .rasta-stripe {
+            height: 3px;
+            background: linear-gradient(90deg, #16a34a 0%, #facc15 50%, #dc2626 100%);
+        }
+
+        /* Equalizer bar animations */
+        @keyframes eq-bounce {
+            0%, 100% { height: 14%; }
+            50% { height: 96%; }
+        }
+        .eq-bar {
+            border-radius: 9999px;
+            transition: height 0.2s ease;
+        }
+        .eq-animating .eq-bar:nth-child(1) { animation: eq-bounce 0.85s ease-in-out infinite 0.10s; }
+        .eq-animating .eq-bar:nth-child(2) { animation: eq-bounce 0.65s ease-in-out infinite 0.28s; }
+        .eq-animating .eq-bar:nth-child(3) { animation: eq-bounce 1.05s ease-in-out infinite 0.05s; }
+        .eq-animating .eq-bar:nth-child(4) { animation: eq-bounce 0.72s ease-in-out infinite 0.40s; }
+        .eq-animating .eq-bar:nth-child(5) { animation: eq-bounce 0.92s ease-in-out infinite 0.18s; }
+        .eq-animating .eq-bar:nth-child(6) { animation: eq-bounce 0.58s ease-in-out infinite 0.52s; }
+        .eq-animating .eq-bar:nth-child(7) { animation: eq-bounce 0.88s ease-in-out infinite 0.14s; }
+        .eq-animating .eq-bar:nth-child(8) { animation: eq-bounce 0.68s ease-in-out infinite 0.34s; }
+        .eq-animating .eq-bar:nth-child(9) { animation: eq-bounce 0.98s ease-in-out infinite 0.22s; }
+        .eq-animating .eq-bar:nth-child(10) { animation: eq-bounce 0.76s ease-in-out infinite 0.08s; }
+        .eq-animating .eq-bar:nth-child(11) { animation: eq-bounce 0.90s ease-in-out infinite 0.30s; }
+        .eq-animating .eq-bar:nth-child(12) { animation: eq-bounce 0.62s ease-in-out infinite 0.16s; }
+
+        /* Vinyl spin animation */
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .vinyl-spin {
+            animation: spin-slow 4.5s linear infinite;
+        }
+        .vinyl-paused {
+            animation-play-state: paused;
+        }
+
+        /* Custom hover glows */
+        .glow-red:hover { box-shadow: 0 0 28px rgba(220, 38, 38, 0.35); }
+        .glow-green:hover { box-shadow: 0 0 28px rgba(22, 163, 74, 0.35); }
+        .glow-gold:hover { box-shadow: 0 0 28px rgba(250, 204, 21, 0.30); }
+        .glow-purple:hover { box-shadow: 0 0 28px rgba(168, 85, 247, 0.30); }
+        .glow-white:hover { box-shadow: 0 0 28px rgba(255, 255, 255, 0.20); }
+    </style>
+</head>
+<body class="bg-grid-pattern antialiased selection:bg-ssg-gold selection:text-black overflow-x-hidden">
+
+    <!-- Toast notification (replaces alert) -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-ssg-card border border-ssg-green/60 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 backdrop-blur-md">
+            <i data-lucide="volume-2" class="w-5 h-5 text-ssg-gold"></i>
+            <span id="toast-message" class="text-sm font-medium">Action effectuée</span>
+        </div>
+    </div>
+
+    <!-- Fixed Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 z-40 bg-ssg-dark/85 backdrop-blur-xl border-b border-white/10">
+        <div class="rasta-stripe w-full"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- Brand Logo -->
+                <a href="#accueil" class="flex items-center gap-3 group">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-ssg-green via-ssg-gold to-ssg-red p-[2px] transition-transform duration-300 group-hover:scale-105">
+                        <div class="w-full h-full bg-ssg-dark rounded-[10px] flex items-center justify-center">
+                            <svg class="w-6 h-6 text-ssg-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M4 18V11M8 18V6M12 18V3M16 18V8M20 18V12" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="flex flex-col leading-none">
+                        <span class="font-display font-extrabold text-base sm:text-lg tracking-tight text-white">SOUND SYSTEM</span>
+                        <span class="text-[11px] font-bold tracking-[0.28em] text-ssg-gold mt-0.5">GAMING</span>
+                    </div>
+                </a>
+
+                <!-- Desktop Links -->
+                <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-300">
+                    <a href="#accueil" class="hover:text-ssg-gold transition-colors">Accueil</a>
+                    <a href="#reseaux" class="hover:text-ssg-gold transition-colors">Réseaux</a>
+                    <a href="#musique" class="hover:text-ssg-gold transition-colors">Musique Officielle</a>
+                    <a href="#programme" class="hover:text-ssg-gold transition-colors">Programme</a>
+                </nav>
+
+                <!-- CTA Button & Mobile Menu Toggle -->
+                <div class="flex items-center gap-3">
+                    <a href="https://www.youtube.com/@SoundSystemGaming" target="_blank" rel="noopener noreferrer"
+                       class="hidden sm:inline-flex items-center gap-2 bg-gradient-to-r from-ssg-red to-red-700 hover:from-red-500 hover:to-ssg-red text-white font-bold px-5 py-2.5 rounded-full text-sm transition-all shadow-lg shadow-red-900/30 hover:scale-105">
+                        <i data-lucide="youtube" class="w-4 h-4"></i>
+                        S'abonner
+                    </a>
+                    <button id="mobile-menu-btn" aria-label="Ouvrir le menu" class="md:hidden p-2.5 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-colors">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Menu Dropdown -->
+        <div id="mobile-menu" class="hidden md:hidden bg-ssg-card border-b border-white/10 px-4 pt-2 pb-6 space-y-1.5">
+            <a href="#accueil" class="mobile-link block px-4 py-3 rounded-xl text-gray-200 hover:bg-white/5 hover:text-ssg-gold font-medium">Accueil</a>
+            <a href="#reseaux" class="mobile-link block px-4 py-3 rounded-xl text-gray-200 hover:bg-white/5 hover:text-ssg-gold font-medium">Réseaux Officiels</a>
+            <a href="#musique" class="mobile-link block px-4 py-3 rounded-xl text-gray-200 hover:bg-white/5 hover:text-ssg-gold font-medium">Musique Officielle</a>
+            <a href="#programme" class="mobile-link block px-4 py-3 rounded-xl text-gray-200 hover:bg-white/5 hover:text-ssg-gold font-medium">Programme</a>
+            <a href="https://www.youtube.com/@SoundSystemGaming" target="_blank" rel="noopener noreferrer"
+               class="mt-3 flex items-center justify-center gap-2 bg-ssg-red hover:bg-red-500 text-white font-bold px-5 py-3.5 rounded-xl text-sm transition-colors">
+                <i data-lucide="youtube" class="w-4 h-4"></i>
+                S'abonner sur YouTube
+            </a>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero Section -->
+        <section id="accueil" class="relative pt-36 pb-20 lg:pt-44 lg:pb-28 overflow-hidden">
+            <!-- Animated Background Equalizer -->
+            <div class="absolute inset-x-0 bottom-0 h-56 opacity-15 pointer-events-none flex items-end justify-center gap-2 sm:gap-4 px-6 eq-animating" aria-hidden="true">
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-green"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-green"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-gold"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-gold"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-red"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-red"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-gold"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-gold"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-green"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-green"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-gold"></div>
+                <div class="eq-bar w-full max-w-[28px] bg-ssg-red"></div>
+            </div>
+
+            <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-ssg-card/90 border border-ssg-green/40 text-ssg-green text-xs sm:text-sm font-semibold mb-7 backdrop-blur-sm">
+                    <span class="w-2.5 h-2.5 rounded-full bg-ssg-green animate-ping"></span>
+                    Gaming • Reggae • Dub • Sound System
+                </div>
+
+                <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-7xl tracking-tight leading-[1.06] mb-6">
+                    <span class="block text-white">SOUND SYSTEM</span>
+                    <span class="rasta-gradient-text">GAMING</span>
+                </h1>
+
+                <p class="text-base sm:text-xl text-gray-300 max-w-2xl mx-auto mb-10 leading-relaxed">
+                    L'alliance brute entre le <strong class="text-white">Gaming</strong> et les basses profondes du <strong class="text-ssg-gold">Reggae &amp; Dub</strong>. Monte le son, rejoins les lives et profite de la vibe officielle.
+                </p>
+
+                <!-- Hero CTA Buttons -->
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <a href="https://www.youtube.com/@SoundSystemGaming" target="_blank" rel="noopener noreferrer"
+                       class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-ssg-red to-red-700 hover:from-red-500 hover:to-ssg-red text-white font-bold px-8 py-4 rounded-2xl transition-all shadow-lg shadow-red-900/40 hover:scale-105">
+                        <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+                        Rejoindre sur YouTube
+                    </a>
+                    <a href="#reseaux"
+                       class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-ssg-card hover:bg-white/10 border border-ssg-gold/50 text-ssg-gold font-bold px-8 py-4 rounded-2xl transition-all hover:scale-105">
+                        <i data-lucide="share-2" class="w-5 h-5"></i>
+                        Toutes les plateformes
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Official Social Networks Section (High Prominence) -->
+        <section id="reseaux" class="py-20 border-t border-white/10 bg-black/30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center max-w-2xl mx-auto mb-14">
+                    <span class="text-ssg-gold font-semibold text-xs sm:text-sm uppercase tracking-[0.2em]">Réseaux Officiels</span>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-white mt-2">
+                        Rejoins la vibe partout
+                    </h2>
+                    <p class="text-gray-400 mt-3 text-sm sm:text-base">
+                        Retrouve <strong class="text-white">Sound System Gaming</strong> sur toutes nos plateformes officielles pour ne rater aucun live, clip ou riddim.
+                    </p>
+                </div>
+
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- YouTube -->
+                    <a href="https://www.youtube.com/@SoundSystemGaming" target="_blank" rel="noopener noreferrer"
+                       class="group bg-ssg-card border border-ssg-border hover:border-ssg-red rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 glow-red">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <div class="w-14 h-14 rounded-2xl bg-ssg-red/15 text-ssg-red flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <i data-lucide="youtube" class="w-7 h-7"></i>
+                                </div>
+                                <i data-lucide="external-link" class="w-5 h-5 text-gray-500 group-hover:text-ssg-red transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-white mb-1">YouTube</h3>
+                            <p class="text-sm font-mono text-ssg-red mb-3">@SoundSystemGaming</p>
+                            <p class="text-sm text-gray-400 leading-relaxed">
+                                Vidéos gaming, sessions officielles, clips musicaux et lives de la chaîne.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-white/5 inline-flex items-center gap-2 text-sm font-bold text-white group-hover:text-ssg-red transition-colors">
+                            Ouvrir la chaîne <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </div>
+                    </a>
+
+                    <!-- TikTok -->
+                    <a href="https://www.tiktok.com/@soundsystemgaming33" target="_blank" rel="noopener noreferrer"
+                       class="group bg-ssg-card border border-ssg-border hover:border-ssg-gold rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 glow-gold">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <div class="w-14 h-14 rounded-2xl bg-ssg-gold/15 text-ssg-gold flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <i data-lucide="music-2" class="w-7 h-7"></i>
+                                </div>
+                                <i data-lucide="external-link" class="w-5 h-5 text-gray-500 group-hover:text-ssg-gold transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-white mb-1">TikTok</h3>
+                            <p class="text-sm font-mono text-ssg-gold mb-3">@soundsystemgaming33</p>
+                            <p class="text-sm text-gray-400 leading-relaxed">
+                                Clips explosifs, extraits rythmés, highlights gaming et sons officiels en format court.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-white/5 inline-flex items-center gap-2 text-sm font-bold text-white group-hover:text-ssg-gold transition-colors">
+                            Voir le profil <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </div>
+                    </a>
+
+                    <!-- Kick -->
+                    <a href="https://kick.com/soundsystemgaming" target="_blank" rel="noopener noreferrer"
+                       class="group bg-ssg-card border border-ssg-border hover:border-ssg-green rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 glow-green">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <div class="w-14 h-14 rounded-2xl bg-ssg-green/15 text-ssg-green flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <i data-lucide="tv-2" class="w-7 h-7"></i>
+                                </div>
+                                <i data-lucide="external-link" class="w-5 h-5 text-gray-500 group-hover:text-ssg-green transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-white mb-1">Kick</h3>
+                            <p class="text-sm font-mono text-ssg-green mb-3">@soundsystemgaming</p>
+                            <p class="text-sm text-gray-400 leading-relaxed">
+                                Lives gaming sans filtre et échanges directs avec la communauté dans l'esprit sound system.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-white/5 inline-flex items-center gap-2 text-sm font-bold text-white group-hover:text-ssg-green transition-colors">
+                            Rejoindre le live <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </div>
+                    </a>
+
+                    <!-- X (Twitter) -->
+                    <a href="https://x.com/SSystemGaming" target="_blank" rel="noopener noreferrer"
+                       class="group bg-ssg-card border border-ssg-border hover:border-white/70 rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 glow-white">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <div class="w-14 h-14 rounded-2xl bg-white/10 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <i data-lucide="at-sign" class="w-7 h-7"></i>
+                                </div>
+                                <i data-lucide="external-link" class="w-5 h-5 text-gray-500 group-hover:text-white transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-white mb-1">X (Twitter)</h3>
+                            <p class="text-sm font-mono text-gray-300 mb-3">@SSystemGaming</p>
+                            <p class="text-sm text-gray-400 leading-relaxed">
+                                Annonces de lives, actus gaming, sorties de vidéos et discussions avec la communauté.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-white/5 inline-flex items-center gap-2 text-sm font-bold text-white group-hover:text-ssg-gold transition-colors">
+                            Suivre sur X <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </div>
+                    </a>
+
+                    <!-- Twitch -->
+                    <a href="https://www.twitch.tv/soundsystemgaming" target="_blank" rel="noopener noreferrer"
+                       class="group sm:col-span-2 lg:col-span-2 bg-ssg-card border border-ssg-border hover:border-purple-500 rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6 transition-all duration-300 hover:-translate-y-1 glow-purple">
+                        <div class="flex items-start gap-5">
+                            <div class="w-14 h-14 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                                <i data-lucide="twitch" class="w-7 h-7"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-2xl text-white mb-1">Twitch</h3>
+                                <p class="text-sm font-mono text-purple-400 mb-2">@soundsystemgaming</p>
+                                <p class="text-sm text-gray-400 max-w-md leading-relaxed">
+                                    Sessions streaming chill &amp; gaming en soirée accompagnées de bonnes basses reggae / dub.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="inline-flex items-center justify-center gap-2 bg-purple-600/20 border border-purple-500/40 text-purple-300 group-hover:bg-purple-600 group-hover:text-white font-bold px-6 py-3.5 rounded-2xl text-sm transition-all shrink-0">
+                            Suivre sur Twitch <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Official Music Player Section (Single Track via Tone.js) -->
+        <section id="musique" class="py-20 border-t border-white/10">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <span class="text-ssg-green font-semibold text-xs sm:text-sm uppercase tracking-[0.2em]">Platine Sound System</span>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Musique Officielle</h2>
+                    <p class="text-gray-400 mt-3 max-w-xl mx-auto text-sm sm:text-base">
+                        Lance le riddim <span class="text-ssg-gold font-medium">dark steppers dub / reggae</span> officiel synthétisé en direct dans ton navigateur.
+                    </p>
+                </div>
+
+                <div class="bg-ssg-card border border-white/10 rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-tr from-ssg-green/10 via-transparent to-ssg-red/10 pointer-events-none"></div>
+                    <div class="relative z-10 grid md:grid-cols-12 gap-8 items-center">
+                        <!-- Spinning Vinyl & Equalizer -->
+                        <div class="md:col-span-5 flex flex-col items-center">
+                            <div id="vinyl-disc" class="w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-zinc-900 border-8 border-zinc-800 shadow-2xl flex items-center justify-center relative vinyl-spin vinyl-paused">
+                                <div class="absolute inset-4 rounded-full border border-white/10"></div>
+                                <div class="absolute inset-8 rounded-full border border-white/5"></div>
+                                <div class="absolute inset-12 rounded-full border border-white/10"></div>
+                                <div class="w-20 h-20 rounded-full bg-gradient-to-br from-ssg-green via-ssg-gold to-ssg-red flex items-center justify-center p-1">
+                                    <div class="w-full h-full rounded-full bg-ssg-dark flex flex-col items-center justify-center">
+                                        <span class="text-[11px] font-display font-extrabold text-ssg-gold tracking-wider">SSG</span>
+                                        <div class="w-2.5 h-2.5 rounded-full bg-zinc-800 mt-0.5 border border-white/20"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Reactive Equalizer Bars -->
+                            <div id="player-eq" class="flex items-end justify-center gap-1.5 h-10 mt-6">
+                                <div class="eq-bar w-2 bg-ssg-green h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-green h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-gold h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-gold h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-red h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-gold h-2"></div>
+                                <div class="eq-bar w-2 bg-ssg-green h-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- Track Info & Controls -->
+                        <div class="md:col-span-7 flex flex-col justify-center space-y-6 text-center md:text-left">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ssg-gold/15 border border-ssg-gold/30 text-ssg-gold text-xs font-bold uppercase tracking-wider mb-3">
+                                    <i data-lucide="disc-3" class="w-3.5 h-3.5"></i> Riddim Officiel
+                                </span>
+                                <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-white">
+                                    Musique Officielle - Sound System Gaming
+                                </h3>
+                                <p class="text-sm text-gray-400 mt-1.5">
+                                    Dark Steppers Dub / Reggae • 78 BPM • Basse lourde &amp; Skank
+                                </p>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row items-center gap-4">
+                                <button id="official-play-btn" type="button" onclick="toggleOfficialTrack()"
+                                        class="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-gradient-to-r from-ssg-green to-emerald-600 hover:from-emerald-500 hover:to-ssg-green text-white font-bold px-8 py-4 rounded-2xl transition-all shadow-lg shadow-green-900/40 hover:scale-105">
+                                    <i id="official-play-icon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+                                    <span id="official-play-label">Écouter le riddim</span>
+                                </button>
+                            </div>
+
+                            <!-- Volume Control -->
+                            <div class="bg-black/40 border border-white/10 rounded-2xl p-4 flex items-center gap-4">
+                                <i data-lucide="volume-2" class="w-5 h-5 text-ssg-gold shrink-0"></i>
+                                <label for="volume-slider" class="sr-only">Volume</label>
+                                <input id="volume-slider" type="range" min="-30" max="0" value="-6" step="1"
+                                       class="w-full accent-ssg-gold cursor-pointer h-1.5 bg-zinc-700 rounded-lg">
+                                <span id="volume-value" class="text-xs font-mono text-gray-300 w-10 text-right">80%</span>
+                            </div>
+
+                            <p class="text-xs text-gray-500 flex items-center justify-center md:justify-start gap-1.5">
+                                <i data-lucide="radio" class="w-3.5 h-3.5 text-ssg-green"></i>
+                                Synthèse audio temps réel propulsée par Tone.js.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Program / Atmosphere Section -->
+        <section id="programme" class="py-20 border-t border-white/10 bg-black/30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-12">
+                    <span class="text-ssg-gold font-semibold text-xs sm:text-sm uppercase tracking-[0.2em]">Ambiance &amp; Contenu</span>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Au programme</h2>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6">
+                    <!-- Lives Gaming -->
+                    <div class="bg-ssg-card border border-ssg-border rounded-3xl p-7 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 right-0 h-1 bg-ssg-red"></div>
+                        <div class="w-12 h-12 rounded-2xl bg-ssg-red/15 text-ssg-red flex items-center justify-center mb-5">
+                            <i data-lucide="gamepad-2" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-white mb-2">Lives Gaming</h3>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Sessions en direct sur YouTube, Kick et Twitch : gameplay, défis et échanges posés avec la communauté.
+                        </p>
+                    </div>
+
+                    <!-- Clips & Highlights -->
+                    <div class="bg-ssg-card border border-ssg-border rounded-3xl p-7 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 right-0 h-1 bg-ssg-gold"></div>
+                        <div class="w-12 h-12 rounded-2xl bg-ssg-gold/15 text-ssg-gold flex items-center justify-center mb-5">
+                            <i data-lucide="zap" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-white mb-2">Clips &amp; Highlights</h3>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Meilleures actions, moments intenses et extraits rythmés disponibles en format court sur TikTok et YouTube Shorts.
+                        </p>
+                    </div>
+
+                    <!-- Sessions Dub & Vibes -->
+                    <div class="bg-ssg-card border border-ssg-border rounded-3xl p-7 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 right-0 h-1 bg-ssg-green"></div>
+                        <div class="w-12 h-12 rounded-2xl bg-ssg-green/15 text-ssg-green flex items-center justify-center mb-5">
+                            <i data-lucide="headphones" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-white mb-2">Sessions Dub &amp; Vibes</h3>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Une identité sonore unique mêlant reggae, dark steppers dub et basses profondes pour accompagner chaque session.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 bg-ssg-dark py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-2">
+                <span class="font-display font-extrabold text-white">SOUND SYSTEM</span>
+                <span class="text-xs font-bold tracking-[0.25em] text-ssg-gold">GAMING</span>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <a href="https://www.youtube.com/@SoundSystemGaming" target="_blank" rel="noopener noreferrer" aria-label="YouTube" class="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:text-ssg-red hover:bg-white/10 transition-all">
+                    <i data-lucide="youtube" class="w-5 h-5"></i>
+                </a>
+                <a href="https://www.tiktok.com/@soundsystemgaming33" target="_blank" rel="noopener noreferrer" aria-label="TikTok" class="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:text-ssg-gold hover:bg-white/10 transition-all">
+                    <i data-lucide="music-2" class="w-5 h-5"></i>
+                </a>
+                <a href="https://kick.com/soundsystemgaming" target="_blank" rel="noopener noreferrer" aria-label="Kick" class="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:text-ssg-green hover:bg-white/10 transition-all">
+                    <i data-lucide="tv-2" class="w-5 h-5"></i>
+                </a>
+                <a href="https://x.com/SSystemGaming" target="_blank" rel="noopener noreferrer" aria-label="X" class="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:text-white hover:bg-white/10 transition-all">
+                    <i data-lucide="at-sign" class="w-5 h-5"></i>
+                </a>
+                <a href="https://www.twitch.tv/soundsystemgaming" target="_blank" rel="noopener noreferrer" aria-label="Twitch" class="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:text-purple-400 hover:bg-white/10 transition-all">
+                    <i data-lucide="twitch" class="w-5 h-5"></i>
+                </a>
+            </div>
+
+            <p class="text-xs text-gray-500 text-center">
+                Copyright &copy; 2026 Sound System Gaming. Tous droits réservés.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Toast helper (replaces alert())
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+
+        // Mobile menu toggle
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        mobileMenuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.mobile-link').forEach((link) => {
+            link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+        });
+
+        // Tone.js synthesized dark steppers dub / reggae player (78 BPM)
+        const officialTrack = {
+            title: 'Musique Officielle - Sound System Gaming',
+            bpm: 78,
+            bassLine: ['C2', null, 'C2', 'D#2', null, 'F2', 'G1', null],
+            skankChord: ['C4', 'D#4', 'G4']
+        };
+
+        let isPlaying = false;
+        let bassSynth, skankSynth, kickSynth, snareSynth, delayEffect, reverbEffect;
+
+        function initAudioEngine() {
+            if (bassSynth) return;
+
+            Tone.Destination.volume.value = -6;
+
+            delayEffect = new Tone.FeedbackDelay('8n.', 0.5).toDestination();
+            reverbEffect = new Tone.Reverb({ decay: 2.4, wet: 0.35 }).toDestination();
+
+            // Deep dub sub-bass
+            bassSynth = new Tone.MonoSynth({
+                oscillator: { type: 'triangle' },
+                filter: { Q: 2, type: 'lowpass', frequency: 280 },
+                envelope: { attack: 0.03, decay: 0.25, sustain: 0.65, release: 0.35 }
+            }).toDestination();
+            bassSynth.volume.value = -2;
+
+            // Reggae skank chords through dub delay
+            skankSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'sawtooth' },
+                envelope: { attack: 0.008, decay: 0.1, sustain: 0, release: 0.08 }
+            }).connect(delayEffect);
+            skankSynth.volume.value = -16;
+
+            // Heavy steppers kick
+            kickSynth = new Tone.MembraneSynth({
+                pitchDecay: 0.06,
+                octaves: 6
+            }).toDestination();
+            kickSynth.volume.value = -3;
+
+            // Dub snare with reverb tail
+            snareSynth = new Tone.NoiseSynth({
+                noise: { type: 'white' },
+                envelope: { attack: 0.005, decay: 0.16, sustain: 0 }
+            }).connect(reverbEffect);
+            snareSynth.volume.value = -14;
+        }
+
+        async function toggleOfficialTrack() {
+            try {
+                await Tone.start();
+                initAudioEngine();
+
+                const vinyl = document.getElementById('vinyl-disc');
+                const playerEq = document.getElementById('player-eq');
+                const playLabel = document.getElementById('official-play-label');
+                const playIcon = document.getElementById('official-play-icon');
+
+                if (isPlaying) {
+                    Tone.Transport.stop();
+                    isPlaying = false;
+                    vinyl.classList.add('vinyl-paused');
+                    playerEq.classList.remove('eq-animating');
+                    playLabel.textContent = 'Écouter le riddim';
+                    playIcon.setAttribute('data-lucide', 'play');
+                    lucide.createIcons();
+                    return;
+                }
+
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+                Tone.Transport.bpm.value = officialTrack.bpm;
+
+                let step = 0;
+                new Tone.Loop((time) => {
+                    // Steppers kick on every beat (steps 0, 2, 4, 6)
+                    if (step % 2 === 0) {
+                        kickSynth.triggerAttackRelease('C1', '8n', time);
+                    }
+                    // Dub snare on beat 3 (step 4)
+                    if (step === 4) {
+                        snareSynth.triggerAttackRelease('16n', time);
+                    }
+                    // Off-beat reggae skank
+                    if (step % 2 === 1) {
+                        skankSynth.triggerAttackRelease(officialTrack.skankChord, '16n', time);
+                    }
+                    // Deep dub bass line
+                    const note = officialTrack.bassLine[step];
+                    if (note) {
+                        bassSynth.triggerAttackRelease(note, '8n', time);
+                    }
+                    step = (step + 1) % 8;
+                }, '8n').start(0);
+
+                Tone.Transport.start();
+                isPlaying = true;
+                vinyl.classList.remove('vinyl-paused');
+                playerEq.classList.add('eq-animating');
+                playLabel.textContent = 'Pause';
+                playIcon.setAttribute('data-lucide', 'pause');
+                lucide.createIcons();
+                showToast(`Lecture : ${officialTrack.title}`);
+            } catch (error) {
+                console.error(error);
+                showToast('Impossible de lancer la lecture audio sur ce navigateur.');
+            }
+        }
+
+        // Volume slider control
+        const volumeSlider = document.getElementById('volume-slider');
+        const volumeValue = document.getElementById('volume-value');
+        volumeSlider.addEventListener('input', (event) => {
+            const db = parseFloat(event.target.value);
+            const percentage = Math.round(((db + 30) / 30) * 100);
+            volumeValue.textContent = `${percentage}%`;
+            if (typeof Tone !== 'undefined' && Tone.Destination) {
+                Tone.Destination.volume.value = db;
+            }
+        });
+    </script>
+</body>
+</html>
